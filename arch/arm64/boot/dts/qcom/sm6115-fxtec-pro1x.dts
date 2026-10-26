@@ -81,7 +81,7 @@
 		key-super-l {
 			label = "Super Left";
 			gpios = <&tlmm 106 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_FN>;
+			linux,code = <KEY_RIGHTALT>;
 			debounce-interval = <15>;
 			linux,can-disable;
 		};
@@ -89,7 +89,7 @@
 		key-super-r {
 			label = "Super Right";
 			gpios = <&tlmm 112 GPIO_ACTIVE_LOW>;
-			linux,code = <KEY_FN>;
+			linux,code = <KEY_RIGHTALT>;
 			debounce-interval = <15>;
 			linux,can-disable;
 		};
@@ -129,7 +129,7 @@
 			label = "Hall Switch";
 			linux,input-type = <EV_SW>;
 			linux,code = <SW_KEYPAD_SLIDE>;
-			gpios = <&tlmm 96 GPIO_ACTIVE_HIGH>;
+			gpios = <&tlmm 96 GPIO_ACTIVE_LOW>;
 			debounce-interval = <90>;
 			wakeup-source;
 		};
