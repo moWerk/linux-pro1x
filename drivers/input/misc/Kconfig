@@ -126,6 +126,18 @@ config INPUT_ATMEL_CAPTOUCH
 	  To compile this driver as a module, choose M here: the
 	  module will be called atmel_captouch.
 
+config INPUT_AW86224
+	tristate "Awinic AW86224/AW86225 haptic driver (continuous mode)"
+	depends on INPUT && I2C
+	select INPUT_FF_MEMLESS
+	select REGMAP_I2C
+	help
+	  Minimal driver for the Awinic AW86224/5 LRA haptic chip, exposing
+	  FF_RUMBLE using the chip's continuous drive mode.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called aw86224.
+
 config INPUT_AW86927
 	tristate "Awinic AW86927 Haptic Driver Support"
 	depends on I2C && INPUT

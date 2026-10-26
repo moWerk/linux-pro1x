@@ -341,6 +341,12 @@
 		#gpio-cells = <2>;
 	};
 
+	haptics: haptics@58 {
+		compatible = "awinic,aw86224";
+		reg = <0x58>;
+		reset-gpios = <&tlmm 68 GPIO_ACTIVE_LOW>;
+	};
+
 	gpioext0: gpio-expander@5b {
 		/* 8x8 keyboard matrix behind an AW9523B, see pro1x-aw9523-kbd.c */
 		compatible = "fxtec,pro1x-aw9523-keypad";
