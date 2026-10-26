@@ -54,6 +54,7 @@ config SND_SOC_ALL_CODECS
 	imply SND_SOC_ALC5632
 	imply SND_SOC_AUDIO_IIO_AUX
 	imply SND_SOC_AW8738
+	imply SND_SOC_AW87339
 	imply SND_SOC_AW87390
 	imply SND_SOC_AW88395
 	imply SND_SOC_AW88081
@@ -654,6 +655,14 @@ config SND_SOC_AUDIO_IIO_AUX
 
 	  To compile this driver as a module, choose M here: the module
 	  will be called snd-soc-audio-iio-aux.
+
+config SND_SOC_AW87339
+	tristate "Awinic AW87339 Speaker Amplifier"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Enable support for the Awinic AW87339 class-K speaker amplifier,
+	  using a hardcoded register sequence (no firmware needed).
 
 config SND_SOC_AW8738
 	tristate "Awinic AW8738 Audio Amplifier"
