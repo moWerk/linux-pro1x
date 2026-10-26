@@ -23,6 +23,7 @@
 #define FLASH_SUBTYPE_REG		0x05
 #define FLASH_SUBTYPE_3CH_PM8150_VAL	0x04
 #define FLASH_SUBTYPE_3CH_PMI8998_VAL	0x03
+#define FLASH_SUBTYPE_3CH_PMI632_VAL	0x05
 #define FLASH_SUBTYPE_4CH_VAL		0x07
 
 #define FLASH_STS_3CH_OTST1		BIT(0)
@@ -879,6 +880,19 @@ static int qcom_flash_led_probe(struct platform_device *pdev)
 	}
 
 	if (val == FLASH_SUBTYPE_3CH_PM8150_VAL) {
+		flash_data->hw_type = QCOM_MVFLASH_3CH;
+		flash_data->max_channels = 3;
+		regs = devm_kmemdup(dev, mvflash_3ch_regs, sizeof(mvflash_3ch_regs),
+				    GFP_KERNEL);
+		if (!regs)
+			return -ENOMEM;
+	} else if (val == FLASH_SUBTYPE_3CH_PMI632_VAL) {
+		/*
+		 * PMI632: same register layout as PM8150, but the flash boost is
+		 * shared with the charger, which the downstream driver tells via a
+		 * "flash active" power-supply property. That handshake is not
+		 * implemented here, so only low-current torch use is expected to work.
+		 */
 		flash_data->hw_type = QCOM_MVFLASH_3CH;
 		flash_data->max_channels = 3;
 		regs = devm_kmemdup(dev, mvflash_3ch_regs, sizeof(mvflash_3ch_regs),
