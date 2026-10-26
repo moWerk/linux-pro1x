@@ -768,4 +768,15 @@ config KEYBOARD_CYPRESS_SF
 	  To compile this driver as a module, choose M here: the
 	  module will be called cypress-sf.
 
+config KEYBOARD_PRO1X_AW9523
+	tristate "F(x)tec Pro1X AW9523B matrix keyboard"
+	depends on I2C && OF
+	select INPUT_MATRIXKMAP
+	help
+	  Say Y here to enable the hardware keyboard of the F(x)tec Pro1X,
+	  an 8x8 key matrix scanned through an Awinic AW9523B I2C expander.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called pro1x-aw9523-kbd.
+
 endif
