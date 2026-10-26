@@ -1542,3 +1542,12 @@
 		};
 	};
 };
+
+&venus {
+	/*
+	 * No firmware-name: the Fxtec image (VIDEO.VE.6.0-00049) is older than the 6.0.55
+	 * the driver requires for QCM2290 (encoder needs >= 6.0.54); the driver default
+	 * qcom/venus-6.0/venus.mbn from linux-firmware (6.0-00055) loads on this device.
+	 */
+	status = "okay";
+};
