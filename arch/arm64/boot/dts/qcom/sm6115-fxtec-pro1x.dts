@@ -197,6 +197,35 @@
 		};
 	};
 
+	battery: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion";
+		voltage-min-design-microvolt = <3300000>;
+		voltage-max-design-microvolt = <4400000>;
+		charge-full-design-microamp-hours = <3150000>;
+
+		/*
+		 * Open-circuit voltage (uV) to capacity (%) at 25 degC, from the
+		 * stock battery profile (Linkchip 3150 mAh, pc-temp-v1-lut).
+		 */
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 =
+				<4273500 100>, <4263500 98>, <4260500 96>, <4258200 94>,
+				<4233200 92>, <4208800 90>, <4185900 88>, <4163800 86>,
+				<4142000 84>, <4120200 82>, <4098700 80>, <4077800 78>,
+				<4057100 76>, <4036600 74>, <4016500 72>, <3998200 70>,
+				<3982100 68>, <3966300 66>, <3949300 64>, <3931700 62>,
+				<3911300 60>, <3886200 58>, <3868300 56>, <3860000 54>,
+				<3853400 52>, <3845600 50>, <3837500 48>, <3830600 46>,
+				<3824600 44>, <3819300 42>, <3814700 40>, <3810500 38>,
+				<3806500 36>, <3802700 34>, <3798600 32>, <3794300 30>,
+				<3789000 28>, <3780800 26>, <3769700 24>, <3757600 22>,
+				<3744000 20>, <3728400 18>, <3713400 16>, <3704000 14>,
+				<3701000 12>, <3698500 10>, <3695400 9>, <3688200 8>,
+				<3660300 7>, <3602000 6>, <3514800 5>, <3404700 4>,
+				<3400700 3>, <3385000 2>, <3380000 1>, <3360000 0>;
+	};
+
 	ts_vdd_supply: ts-vdd-supply {
 		compatible = "regulator-fixed";
 		regulator-name = "ts_vdd_supply";
@@ -724,6 +753,27 @@
 };
 
 &spmi_bus {
+	pmic@2 {
+		/* USB input current limit (no mainline charger driver) */
+		pmi632_charger: charger@1000 {
+			compatible = "fxtec,pro1x-charger-icl";
+			reg = <0x1000>;
+		};
+
+		/*
+		 * Battery level: the PMI632 fuel gauge (QG) still measures the battery
+		 * current; with the ADC voltage that gives the open-circuit voltage.
+		 */
+		pmi632_gauge: fuel-gauge@4800 {
+			compatible = "fxtec,pro1x-adc-battery";
+			reg = <0x4800>;
+			io-channels = <&pmi632_adc ADC5_VBAT_SNS>,
+				      <&pmi632_adc ADC5_USB_IN_V_16>;
+			io-channel-names = "vbat", "usbin";
+			monitored-battery = <&battery>;
+		};
+	};
+
 	pmic@3 {
 		/* Camera flash LEDs (torch/flash), two channels on the PMI632 (second SID) */
 		pmi632_flash: led-controller@d300 {
