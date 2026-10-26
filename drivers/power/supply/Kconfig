@@ -38,6 +38,24 @@ config APM_POWER
 config ADC_BATTERY_HELPER
 	tristate
 
+config CHARGER_PRO1X_ICL
+	tristate "PMI632 USB input current limit (F(x)tec Pro1X)"
+	depends on OF
+	help
+	  Raises the PMI632 charger's USB input current limit for dedicated
+	  chargers and Type-C sources that advertise more than 500 mA. There
+	  is no other mainline driver for this charger.
+
+config BATTERY_PRO1X_ADC
+	tristate "Battery level from PMIC ADC and gauge current (F(x)tec Pro1X)"
+	depends on IIO && OF && REGMAP
+	help
+	  Reports a battery state of charge estimated from the battery
+	  voltage (read through IIO), the battery current (read from the
+	  PMI632 fuel gauge block) and the open-circuit-voltage table of the
+	  monitored simple-battery node. For boards without a fuel gauge
+	  driver.
+
 config GENERIC_ADC_BATTERY
 	tristate "Generic battery support using IIO"
 	depends on IIO
