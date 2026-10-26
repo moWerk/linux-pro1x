@@ -10,6 +10,7 @@
 #include "pmi632.dtsi"
 #include <dt-bindings/arm/qcom,ids.h>
 #include <dt-bindings/leds/common.h>
+#include <dt-bindings/sound/qcom,q6voice.h>
 #include <dt-bindings/usb/pd.h>
 
 / {
@@ -270,6 +271,14 @@
 
 			platform {
 				sound-dai = <&q6routing>;
+			};
+		};
+
+		voicemmode1-dai-link {
+			link-name = "VoiceMMode1";
+
+			cpu {
+				sound-dai = <&q6voicedai VOICEMMODE1>;
 			};
 		};
 
@@ -842,4 +851,23 @@
 
 &xo_board {
 	clock-frequency = <19200000>;
+};
+
+/* Voice call audio (q6voice): the modem's call audio is routed by the ADSP */
+&q6mvm {
+	status = "okay";
+};
+
+&q6cvs {
+	status = "okay";
+};
+
+&q6cvp {
+	status = "okay";
+};
+
+&q6voicedai {
+	dai@1 {
+		reg = <VOICEMMODE1>;
+	};
 };
