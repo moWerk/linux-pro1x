@@ -857,7 +857,7 @@
 			compatible = "qcom,pmi8998-flash-led", "qcom,spmi-flash-led";
 			reg = <0xd300>;
 
-			led-0 {
+			flash_led_white: led-0 {
 				function = LED_FUNCTION_FLASH;
 				color = <LED_COLOR_ID_WHITE>;
 				led-sources = <2>;
@@ -1554,6 +1554,8 @@
 		vana-supply = <&vreg_l4p>;
 		vdig-supply = <&vreg_l1p>;
 		lens-focus = <&rear_lens>;
+		/* the flash LED's V4L2 subdevice joins the camera's media device */
+		flash-leds = <&flash_led_white>;
 
 		orientation = <1>;
 		rotation = <270>;
