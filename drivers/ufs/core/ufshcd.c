@@ -1214,7 +1214,9 @@ int ufshcd_scale_clks(struct ufs_hba *hba, unsigned long freq, bool scale_up)
 		goto out;
 	}
 
-	ufshcd_pm_qos_update(hba, scale_up);
+	/* The vote follows the clocks (ufshcd_setup_clocks); scaling down keeps it */
+	if (scale_up)
+		ufshcd_pm_qos_update(hba, true);
 
 out:
 	trace_ufshcd_profile_clk_scaling(hba,
@@ -9857,8 +9859,12 @@ static int ufshcd_setup_clocks(struct ufs_hba *hba, bool on)
 	if (ret)
 		return ret;
 
-	if (!ufshcd_is_clkscaling_supported(hba))
-		ufshcd_pm_qos_update(hba, on);
+	/*
+	 * Keep the CPU latency vote for as long as the clocks run, also with
+	 * clock scaling: at queue depth 1 the load can stay below the scale-up
+	 * threshold, and every request then waits for a CPU leaving deep idle.
+	 */
+	ufshcd_pm_qos_update(hba, on);
 out:
 	if (ret) {
 		list_for_each_entry(clki, head, list) {
