@@ -557,6 +557,9 @@
 
 			pinctrl-0 = <&ts_int_n>, <&ts_rst_n>;
 			pinctrl-names = "default";
+
+			/* stays scanning in system sleep: double-tap to wake */
+			wakeup-source;
 		};
 	};
 };
