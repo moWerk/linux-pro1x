@@ -14,6 +14,7 @@
 #include <linux/of_address.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/pm_wakeup.h>
 #include <linux/sort.h>
 #include <linux/of_platform.h>
 #include <linux/rpmsg.h>
@@ -299,6 +300,8 @@ struct fastrpc_soc_data {
 	bool poll_mode_supported;
 };
 
+#define FASTRPC_WAKE_MS	500
+
 struct fastrpc_channel_ctx {
 	int domain_id;
 	int sesscount;
@@ -328,6 +331,8 @@ struct fastrpc_channel_ctx {
 	atomic_t ctx_seq;
 	u64 dma_mask;
 	const struct fastrpc_soc_data *soc_data;
+	/* Holds the system up while user space answers the DSP. */
+	struct wakeup_source *ws;
 };
 
 struct fastrpc_device {
@@ -2637,6 +2642,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
 	idr_init(&data->ctx_idr);
 	data->domain_id = domain_id;
 	data->rpdev = rpdev;
+	data->ws = wakeup_source_register(rdev, domain);
 	dev_set_drvdata(&rpdev->dev, data);
 
 	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
@@ -2713,6 +2719,7 @@ static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
 
 	of_platform_depopulate(&rpdev->dev);
 
+	wakeup_source_unregister(cctx->ws);
 	fastrpc_channel_ctx_put(cctx);
 }
 
@@ -2770,6 +2777,15 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
 	ctx->retval = rsp->retval;
 	ctx->is_work_done = true;
 	complete(&ctx->work);
+
+	/*
+	 * A message from the DSP may be a call for a user space listener
+	 * (hexagonrpcd answering the sensor process): wake a system in
+	 * s2idle and hold it up for the answer, or the DSP times out and
+	 * crashes. The downstream adsprpc driver does the same.
+	 */
+	if (cctx->ws)
+		pm_wakeup_ws_event(cctx->ws, FASTRPC_WAKE_MS, true);
 
 	/*
 	 * The DMA buffer associated with the context cannot be freed in
