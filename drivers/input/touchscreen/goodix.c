@@ -1434,6 +1434,16 @@ static int goodix_suspend(struct device *dev)
 	if (ts->load_cfg_from_disk)
 		wait_for_completion(&ts->firmware_loading_complete);
 
+	/*
+	 * A wakeup source (DT "wakeup-source") stays scanning through system
+	 * sleep, so a touch wakes the system: the double-tap to wake that works
+	 * with the display off keeps working once the system suspends.
+	 */
+	if (device_may_wakeup(dev) && !enable_irq_wake(client->irq)) {
+		ts->wake_armed = true;
+		return 0;
+	}
+
 	/* We need gpio pins to suspend/resume */
 	if (ts->irq_pin_access_method == IRQ_PIN_ACCESS_NONE) {
 		goodix_disable_irq(ts);
@@ -1478,6 +1488,12 @@ static int goodix_resume(struct device *dev)
 	struct goodix_ts_data *ts = i2c_get_clientdata(client);
 	u8 config_ver;
 	int error;
+
+	if (ts->wake_armed) {
+		disable_irq_wake(client->irq);
+		ts->wake_armed = false;
+		return 0;
+	}
 
 	if (ts->irq_pin_access_method == IRQ_PIN_ACCESS_NONE) {
 		goodix_enable_irq(ts);
