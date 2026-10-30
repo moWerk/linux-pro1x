@@ -284,6 +284,8 @@ struct fastrpc_invoke_ctx {
 	struct fastrpc_invoke_args *args;
 	struct fastrpc_buf_overlap *olaps;
 	struct fastrpc_channel_ctx *cctx;
+	/* Its wait was cut short by a signal; the DSP still owns it. */
+	bool interrupted;
 };
 
 struct fastrpc_session_ctx {
@@ -1375,6 +1377,31 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
 		return -EPERM;
 	}
 
+	/*
+	 * A call interrupted by a signal (the freezer, on system suspend) is
+	 * restarted with the same arguments. The DSP still holds the first
+	 * message: wait for its answer again instead of sending it twice,
+	 * which crashed the ADSP sensor process at resume.
+	 */
+	if (!kernel) {
+		struct fastrpc_invoke_ctx *ictx;
+
+		spin_lock(&fl->lock);
+		list_for_each_entry(ictx, &fl->pending, node) {
+			if (ictx->interrupted && ictx->pid == current->pid) {
+				if (ictx->sc == sc) {
+					ictx->interrupted = false;
+					ictx->args = args;
+					ctx = ictx;
+				}
+				break;
+			}
+		}
+		spin_unlock(&fl->lock);
+		if (ctx)
+			goto wait;
+	}
+
 	ctx = fastrpc_context_alloc(fl, kernel, sc, args);
 	if (IS_ERR(ctx))
 		return PTR_ERR(ctx);
@@ -1390,6 +1417,7 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
 	if (err)
 		goto bail;
 
+wait:
 	/*
 	 * Set message context as polled if the call is for a user PD
 	 * dynamic module and user has enabled poll mode.
@@ -1423,6 +1451,7 @@ bail:
 	}
 
 	if (err == -ERESTARTSYS) {
+		ctx->interrupted = true;
 		spin_lock(&fl->lock);
 		list_for_each_entry_safe(buf, b, &fl->mmaps, node) {
 			list_del(&buf->node);
