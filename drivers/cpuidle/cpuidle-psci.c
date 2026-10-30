@@ -479,4 +479,9 @@ static int __init psci_idle_init(void)
 
 	return 0;
 }
-device_initcall(psci_idle_init);
+/*
+ * The faux device probes once. The CPU PM domains may still wait for a
+ * parent domain (the MPM on SM6115 and QCM2290) and come only from the
+ * deferred probes, which late_initcall runs and waits for.
+ */
+late_initcall_sync(psci_idle_init);
