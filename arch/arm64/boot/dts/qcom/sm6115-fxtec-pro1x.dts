@@ -1589,3 +1589,44 @@
 		interrupts-extended = <&adsp_sleepstate_in 0 IRQ_TYPE_EDGE_RISING>;
 	};
 };
+
+/*
+ * RPM master stats: which master (APSS, MPSS, ADSP, CDSP, TZ) keeps the RPM out of XO
+ * shutdown (debugfs qcom_rpm_master_stats/). Layout as in the downstream bengal tree
+ * (rpm-master-stats at 0x45f0150, one 0x1000 slice per master).
+ */
+&rpm_msg_ram {
+	#address-cells = <1>;
+	#size-cells = <1>;
+	ranges = <0 0x0 0x045f0000 0x7000>;
+
+	apss_master_stats: sram@150 {
+		reg = <0x150 0x50>;
+	};
+
+	mpss_master_stats: sram@1150 {
+		reg = <0x1150 0x50>;
+	};
+
+	adsp_master_stats: sram@2150 {
+		reg = <0x2150 0x50>;
+	};
+
+	cdsp_master_stats: sram@3150 {
+		reg = <0x3150 0x50>;
+	};
+
+	tz_master_stats: sram@4150 {
+		reg = <0x4150 0x50>;
+	};
+};
+
+/ {
+	rpm-master-stats {
+		compatible = "qcom,rpm-master-stats";
+		qcom,rpm-msg-ram = <&apss_master_stats>, <&mpss_master_stats>,
+				   <&adsp_master_stats>, <&cdsp_master_stats>,
+				   <&tz_master_stats>;
+		qcom,master-names = "APSS", "MPSS", "ADSP", "CDSP", "TZ";
+	};
+};
