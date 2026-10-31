@@ -851,6 +851,8 @@
 
 &pmi632_typec {
 	status = "okay";
+	/* plugging in a cable wakes the phone */
+	wakeup-source;
 
 	connector {
 		compatible = "usb-c-connector";
