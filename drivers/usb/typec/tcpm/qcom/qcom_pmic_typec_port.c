@@ -635,6 +635,29 @@ done:
 	(TYPEC_STATE_MACHINE_CHANGE_INT_EN | TYPEC_VBUS_ERROR_INT_EN | \
 	 TYPEC_DEBOUNCE_DONE_INT_EN)
 
+static void qcom_pmic_typec_port_set_wake(struct pmic_typec_port *pmic_typec_port,
+					   bool on)
+{
+	int i;
+
+	if (!device_may_wakeup(pmic_typec_port->dev))
+		return;
+
+	/* A cable plugged in while the system sleeps should wake it. */
+	for (i = 0; i < pmic_typec_port->nr_irqs; i++) {
+		switch (pmic_typec_port->irq_data[i].virq) {
+		case PMIC_TYPEC_VBUS_IRQ:
+		case PMIC_TYPEC_CC_STATE_IRQ:
+		case PMIC_TYPEC_ATTACH_DETACH_IRQ:
+			if (on)
+				enable_irq_wake(pmic_typec_port->irq_data[i].irq);
+			else
+				disable_irq_wake(pmic_typec_port->irq_data[i].irq);
+			break;
+		}
+	}
+}
+
 static int qcom_pmic_typec_port_start(struct pmic_typec *tcpm,
 				      struct tcpm_port *tcpm_port)
 {
@@ -681,6 +704,7 @@ static int qcom_pmic_typec_port_start(struct pmic_typec *tcpm,
 
 	for (i = 0; i < pmic_typec_port->nr_irqs; i++)
 		enable_irq(pmic_typec_port->irq_data[i].irq);
+	qcom_pmic_typec_port_set_wake(pmic_typec_port, true);
 
 done:
 	if (ret)
@@ -694,6 +718,7 @@ static void qcom_pmic_typec_port_stop(struct pmic_typec *tcpm)
 	struct pmic_typec_port *pmic_typec_port = tcpm->pmic_typec_port;
 	int i;
 
+	qcom_pmic_typec_port_set_wake(pmic_typec_port, false);
 	for (i = 0; i < pmic_typec_port->nr_irqs; i++)
 		disable_irq(pmic_typec_port->irq_data[i].irq);
 

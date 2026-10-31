@@ -48,6 +48,7 @@ static int qcom_pmic_typec_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	tcpm->dev = dev;
+	device_init_wakeup(dev, of_property_read_bool(np, "wakeup-source"));
 	tcpm->tcpc.init = qcom_pmic_typec_init;
 
 	regmap = dev_get_regmap(dev->parent, NULL);
