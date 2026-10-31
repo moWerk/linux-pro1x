@@ -1693,6 +1693,15 @@
 	};
 };
 
+/*
+ * In system sleep the GIC is off: an interrupt wakes the phone only if it reaches the MPM.
+ * The SPMI arbiter carries the power key, the RTC alarms and the USB-C attach (as on agatti).
+ * TSENS is left on the GIC: the downstream pin 2 maps to GIC 190, sm6115's TSENS is SPI 275.
+ */
+&spmi_bus {
+	interrupts-extended = <&mpm 86 IRQ_TYPE_LEVEL_HIGH>;
+};
+
 &cluster_0_pd {
 	power-domains = <&system_pd>;
 };
