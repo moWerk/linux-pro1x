@@ -59,6 +59,11 @@
 	disp_vci_supply: disp-vci-supply {
 		compatible = "regulator-fixed";
 		regulator-name = "disp_vci_supply";
+		gpio = <&tlmm 65 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		pinctrl-0 = <&panel_en_n>;
+		pinctrl-names = "default";
 	};
 
 
@@ -733,7 +738,7 @@
 		vci-supply = <&disp_vci_supply>;
 		vddio-supply = <&pm6125_l9a>;
 
-		pinctrl-0 = <&mdss_dsi_n &panel_en_n>;
+		pinctrl-0 = <&mdss_dsi_n>;
 		pinctrl-names = "default";
 
 		port {
