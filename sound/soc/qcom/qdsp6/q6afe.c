@@ -396,6 +396,8 @@ struct q6afe {
 	wait_queue_head_t wait;
 	struct list_head port_list;
 	spinlock_t port_list_lock;
+	/* DSP client handles of the LPASS core hw votes, by hw block id */
+	u32 lpass_hw_handle[Q6AFE_LPASS_CORE_HW_DCODEC_BLOCK + 1];
 };
 
 struct afe_port_cmd_device_start {
@@ -1036,6 +1038,9 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
 				wake_up(&afe->wait);
 			}
 			break;
+		case AFE_CMD_REMOTE_LPASS_CORE_HW_DEVOTE_REQUEST:
+			/* Nobody waits for the devote; an error is logged above */
+			break;
 		default:
 			dev_err(afe->dev, "Unknown cmd 0x%x\n",	res->opcode);
 			break;
@@ -1043,8 +1048,12 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
 	}
 		break;
 	case AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST:
+		/* The payload is the client handle the DSP assigned, not a result */
+		if (data->payload_size >= sizeof(u32) &&
+		    hdr->token < ARRAY_SIZE(afe->lpass_hw_handle))
+			afe->lpass_hw_handle[hdr->token] = *(const u32 *)data->payload;
+		afe->result.status = 0;
 		afe->result.opcode = hdr->opcode;
-		afe->result.status = res->status;
 		wake_up(&afe->wait);
 		break;
 	default:
@@ -1932,6 +1941,9 @@ int q6afe_vote_lpass_core_hw(struct device *dev, uint32_t hw_block_id,
 	int ret = 0;
 	int pkt_size = APR_HDR_SIZE + sizeof(*vote_cfg);
 
+	if (hw_block_id >= ARRAY_SIZE(afe->lpass_hw_handle))
+		return -EINVAL;
+
 	void *p __free(kfree) = kzalloc(pkt_size, GFP_KERNEL);
 	if (!p)
 		return -ENOMEM;
@@ -1953,10 +1965,15 @@ int q6afe_vote_lpass_core_hw(struct device *dev, uint32_t hw_block_id,
 
 	ret = afe_apr_send_pkt(afe, pkt, NULL,
 			       AFE_CMD_RSP_REMOTE_LPASS_CORE_HW_VOTE_REQUEST);
-	if (ret)
+	if (ret) {
 		dev_err(afe->dev, "AFE failed to vote (%d)\n", hw_block_id);
+		return ret;
+	}
 
-	return ret;
+	/* The devote must name this handle, or the DSP keeps the vote */
+	*client_handle = afe->lpass_hw_handle[hw_block_id];
+
+	return 0;
 }
 EXPORT_SYMBOL(q6afe_vote_lpass_core_hw);
 
