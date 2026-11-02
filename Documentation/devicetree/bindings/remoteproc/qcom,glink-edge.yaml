@@ -52,6 +52,11 @@ properties:
       ID of the shared memory used by GLINK for communication with remote
       processor.
 
+  wakeup-source:
+    description:
+      An incoming message on this edge wakes the system from suspend, e.g.
+      an SMS or call arriving on the modem edge.
+
 required:
   - interrupts
   - label
