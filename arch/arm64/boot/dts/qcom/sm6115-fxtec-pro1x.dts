@@ -990,6 +990,10 @@
 &remoteproc_mpss {
 	firmware-name = "qcom/sm6115/Fxtec/QX1050/modem.mbn";
 	status = "okay";
+
+	glink-edge {
+		wakeup-source;
+	};
 };
 
 &rpm_requests {
