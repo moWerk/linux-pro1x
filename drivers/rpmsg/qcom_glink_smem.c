@@ -10,6 +10,7 @@
 #include <linux/of_irq.h>
 #include <linux/interrupt.h>
 #include <linux/platform_device.h>
+#include <linux/pm_wakeup.h>
 #include <linux/mailbox_client.h>
 #include <linux/mfd/syscon.h>
 #include <linux/slab.h>
@@ -43,6 +44,8 @@ struct qcom_glink_smem {
 
 	struct mbox_client mbox_client;
 	struct mbox_chan *mbox_chan;
+
+	struct wakeup_source *ws;
 
 	u32 remote_pid;
 };
@@ -212,6 +215,14 @@ static irqreturn_t qcom_glink_smem_intr(int irq, void *data)
 {
 	struct qcom_glink_smem *smem = data;
 
+	/*
+	 * The interrupt stays enabled through system suspend, but on its own it
+	 * does not end a suspend-to-idle: a message from the remote (an incoming
+	 * SMS or call on the modem edge) then waits for the next wakeup.
+	 */
+	if (smem->ws)
+		pm_wakeup_ws_event(smem->ws, 0, true);
+
 	qcom_glink_native_rx(smem->glink);
 
 	return IRQ_HANDLED;
@@ -353,6 +364,13 @@ struct qcom_glink_smem *qcom_glink_smem_register(struct device *parent,
 
 	smem->glink = glink;
 
+	/*
+	 * Not a wakeup source of the edge device itself: glink unregisters every
+	 * child of the edge when it is removed, a wakeup class device included.
+	 */
+	if (of_property_read_bool(node, "wakeup-source"))
+		smem->ws = wakeup_source_register(NULL, dev_name(dev));
+
 	enable_irq(smem->irq);
 
 	return smem;
@@ -372,6 +390,8 @@ void qcom_glink_smem_unregister(struct qcom_glink_smem *smem)
 	struct qcom_glink *glink = smem->glink;
 
 	disable_irq(smem->irq);
+
+	wakeup_source_unregister(smem->ws);
 
 	qcom_glink_native_remove(glink);
 
