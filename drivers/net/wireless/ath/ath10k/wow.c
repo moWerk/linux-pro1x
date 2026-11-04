@@ -563,7 +563,8 @@ void ath10k_wow_op_set_wakeup(struct ieee80211_hw *hw, bool enabled)
 	mutex_unlock(&ar->conf_mutex);
 }
 
-void ath10k_wow_wakeup_event(struct ath10k *ar, enum wmi_wow_wake_reason reason)
+void ath10k_wow_wakeup_event(struct ath10k *ar, enum wmi_wow_wake_reason reason,
+			     u32 vdev_id)
 {
 	switch (reason) {
 	case WOW_REASON_UNSPECIFIED:
@@ -576,6 +577,13 @@ void ath10k_wow_wakeup_event(struct ath10k *ar, enum wmi_wow_wake_reason reason)
 		 * done. Released when the station is authorized again.
 		 */
 		pm_wakeup_dev_event(ar->dev, ATH10K_WOW_RECONNECT_HOLD_MS, false);
+		break;
+	case WOW_REASON_AP_ASSOC_LOST:
+		/* Handed to mac80211 in ath10k_wow_op_resume(); give its probe
+		 * of the AP the time to run.
+		 */
+		ar->wow.bmiss_vdev_id = vdev_id;
+		pm_wakeup_dev_event(ar->dev, ATH10K_WOW_BMISS_HOLD_MS, false);
 		break;
 	default:
 		pm_wakeup_dev_event(ar->dev, ATH10K_WOW_WAKE_HOLD_MS, false);
@@ -609,6 +617,14 @@ int ath10k_wow_op_resume(struct ieee80211_hw *hw)
 	ret = ath10k_wow_nlo_cleanup(ar);
 	if (ret)
 		ath10k_warn(ar, "failed to cleanup nlo: %d\n", ret);
+
+	/* The firmware does not report the beacon miss itself after WoW, and
+	 * mac80211 does not monitor the connection while suspended: without
+	 * this the host suspends into the same miss again and again.
+	 */
+	if (!ret && ar->wow.bmiss_vdev_id >= 0)
+		ath10k_mac_handle_beacon_miss(ar, ar->wow.bmiss_vdev_id);
+	ar->wow.bmiss_vdev_id = -1;
 
 exit:
 	if (ret) {
