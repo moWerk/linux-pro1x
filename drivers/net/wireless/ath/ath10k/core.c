@@ -3680,6 +3680,7 @@ struct ath10k *ath10k_core_create(size_t priv_size, struct device *dev,
 	init_completion(&ar->target_suspend);
 	init_completion(&ar->driver_recovery);
 	init_completion(&ar->wow.wakeup_completed);
+	ar->wow.bmiss_vdev_id = -1;
 
 	init_completion(&ar->install_key_done);
 	init_completion(&ar->vdev_setup_done);

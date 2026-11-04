@@ -4677,18 +4677,17 @@ void ath10k_wmi_event_wow_wakeup_host(struct ath10k *ar, struct sk_buff *skb)
 	struct wmi_wow_ev_arg ev = {};
 	int ret;
 
-	complete(&ar->wow.wakeup_completed);
-
 	ret = ath10k_wmi_pull_wow_event(ar, skb, &ev);
 	if (ret) {
 		ath10k_warn(ar, "failed to parse wow wakeup event: %d\n", ret);
-		return;
+	} else {
+		ath10k_dbg(ar, ATH10K_DBG_WMI, "wow wakeup host reason %s\n",
+			   wow_reason(ev.wake_reason));
+		ath10k_wow_wakeup_event(ar, ev.wake_reason, ev.vdev_id);
 	}
 
-	ath10k_dbg(ar, ATH10K_DBG_WMI, "wow wakeup host reason %s\n",
-		   wow_reason(ev.wake_reason));
-
-	ath10k_wow_wakeup_event(ar, ev.wake_reason);
+	/* last: ath10k_wow_op_resume() reads what ath10k_wow_wakeup_event() recorded */
+	complete(&ar->wow.wakeup_completed);
 }
 
 void ath10k_wmi_event_dcs_interference(struct ath10k *ar, struct sk_buff *skb)
