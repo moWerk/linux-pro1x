@@ -11,12 +11,20 @@ struct ath10k_wow {
 	struct wiphy_wowlan_support wowlan_support;
 };
 
+/* How long to keep the system awake after the firmware woke it up. After a
+ * deauth or disassoc, wpa_supplicant ignores the AP for 5-10 s before it
+ * tries again.
+ */
+#define ATH10K_WOW_RECONNECT_HOLD_MS	12000
+#define ATH10K_WOW_WAKE_HOLD_MS		2000
+
 #ifdef CONFIG_PM
 
 int ath10k_wow_init(struct ath10k *ar);
 int ath10k_wow_op_suspend(struct ieee80211_hw *hw,
 			  struct cfg80211_wowlan *wowlan);
 int ath10k_wow_op_resume(struct ieee80211_hw *hw);
+void ath10k_wow_wakeup_event(struct ath10k *ar, enum wmi_wow_wake_reason reason);
 void ath10k_wow_op_set_wakeup(struct ieee80211_hw *hw, bool enabled);
 
 #else
@@ -24,6 +32,11 @@ void ath10k_wow_op_set_wakeup(struct ieee80211_hw *hw, bool enabled);
 static inline int ath10k_wow_init(struct ath10k *ar)
 {
 	return 0;
+}
+
+static inline void ath10k_wow_wakeup_event(struct ath10k *ar,
+					   enum wmi_wow_wake_reason reason)
+{
 }
 
 #endif /* CONFIG_PM */

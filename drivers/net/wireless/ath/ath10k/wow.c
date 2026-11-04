@@ -7,6 +7,7 @@
 
 #include "mac.h"
 
+#include <linux/pm_wakeup.h>
 #include <net/mac80211.h>
 #include "hif.h"
 #include "core.h"
@@ -560,6 +561,26 @@ void ath10k_wow_op_set_wakeup(struct ieee80211_hw *hw, bool enabled)
 		device_set_wakeup_enable(ar->dev, enabled);
 	}
 	mutex_unlock(&ar->conf_mutex);
+}
+
+void ath10k_wow_wakeup_event(struct ath10k *ar, enum wmi_wow_wake_reason reason)
+{
+	switch (reason) {
+	case WOW_REASON_UNSPECIFIED:
+		/* the host woke up on its own */
+		break;
+	case WOW_REASON_DEAUTH_RECVD:
+	case WOW_REASON_DISASSOC_RECVD:
+		/* Without a hold the system suspends again while the station
+		 * reconnects, and WoW is enabled with the connection half
+		 * done. Released when the station is authorized again.
+		 */
+		pm_wakeup_dev_event(ar->dev, ATH10K_WOW_RECONNECT_HOLD_MS, false);
+		break;
+	default:
+		pm_wakeup_dev_event(ar->dev, ATH10K_WOW_WAKE_HOLD_MS, false);
+		break;
+	}
 }
 
 int ath10k_wow_op_resume(struct ieee80211_hw *hw)
