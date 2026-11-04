@@ -14,6 +14,7 @@
 #include <linux/etherdevice.h>
 #include <linux/acpi.h>
 #include <linux/of.h>
+#include <linux/pm_wakeup.h>
 #include <linux/bitfield.h>
 #include <linux/random.h>
 
@@ -7744,6 +7745,12 @@ static int ath10k_sta_state(struct ieee80211_hw *hw,
 			ath10k_warn(ar, "failed to disassociate station: %pM vdev %i: %i\n",
 				    sta->addr, arvif->vdev_id, ret);
 	}
+
+	/* The reconnect after a WoW wakeup is done, see ath10k_wow_wakeup_event() */
+	if (vif->type == NL80211_IFTYPE_STATION && !sta->tdls &&
+	    old_state == IEEE80211_STA_ASSOC &&
+	    new_state == IEEE80211_STA_AUTHORIZED)
+		pm_relax(ar->dev);
 exit:
 	mutex_unlock(&ar->conf_mutex);
 	return ret;
