@@ -10,6 +10,7 @@
 #define pr_fmt(fmt)	"[drm:%s:%d] " fmt, __func__, __LINE__
 #include <linux/debugfs.h>
 #include <linux/kthread.h>
+#include <linux/moduleparam.h>
 #include <linux/seq_file.h>
 
 #include <drm/drm_atomic.h>
@@ -2735,7 +2736,37 @@ static void dpu_encoder_frame_done_timeout(struct timer_list *t)
 	dpu_crtc_frame_event_cb(dpu_enc->crtc, event);
 }
 
+unsigned int dpu_top_gap;
+module_param_named(display_top_gap, dpu_top_gap, uint, 0444);
+MODULE_PARM_DESC(display_top_gap, "Rows at the top of the panel left black (0-400)");
+
+unsigned int dpu_bottom_gap;
+module_param_named(display_bottom_gap, dpu_bottom_gap, uint, 0444);
+MODULE_PARM_DESC(display_bottom_gap, "Rows at the bottom of the panel left black (0-400)");
+
+static int dpu_encoder_virt_atomic_check(struct drm_encoder *drm_enc,
+					 struct drm_crtc_state *crtc_state,
+					 struct drm_connector_state *conn_state)
+{
+	struct drm_display_mode *adj = &crtc_state->adjusted_mode;
+	unsigned int gap = (min(dpu_top_gap, 400U) & ~1U) +
+			   (min(dpu_bottom_gap, 400U) & ~1U);
+
+	if (!gap || drm_enc->encoder_type != DRM_MODE_ENCODER_DSI)
+		return 0;
+
+	/* The panel mode kept vsync/vtotal, so the gap sits in the front porch: give it back. */
+	if (adj->vdisplay + gap > adj->vsync_start)
+		return 0;
+
+	adj->vdisplay += gap;
+	drm_mode_set_crtcinfo(adj, 0);
+
+	return 0;
+}
+
 static const struct drm_encoder_helper_funcs dpu_encoder_helper_funcs = {
+	.atomic_check = dpu_encoder_virt_atomic_check,
 	.atomic_mode_set = dpu_encoder_virt_atomic_mode_set,
 	.atomic_disable = dpu_encoder_virt_atomic_disable,
 	.atomic_enable = dpu_encoder_virt_atomic_enable,
