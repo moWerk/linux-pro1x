@@ -28,6 +28,8 @@
 #include "dpu_vbif.h"
 #include "dpu_plane.h"
 
+extern unsigned int dpu_top_gap;
+
 #define DPU_DEBUG_PLANE(pl, fmt, ...) DRM_DEBUG_ATOMIC("plane%d " fmt,\
 		(pl) ? (pl)->base.base.id : -1, ##__VA_ARGS__)
 
@@ -924,6 +926,14 @@ static int dpu_plane_split(struct drm_plane *plane,
 				new_plane_state->rotation);
 
 		pipe_cfg->dst_rect = new_plane_state->dst;
+
+		/* Pro1X display top gap: everything is drawn lower, the rows above stay black */
+		if (dpu_top_gap) {
+			int off = min(dpu_top_gap, 400U) & ~1U;
+
+			pipe_cfg->dst_rect.y1 += off;
+			pipe_cfg->dst_rect.y2 += off;
+		}
 
 		DPU_DEBUG_PLANE(pdpu, "checking src " DRM_RECT_FMT
 				" vs clip window " DRM_RECT_FMT "\n",
