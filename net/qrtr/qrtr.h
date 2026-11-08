@@ -19,6 +19,8 @@ struct sk_buff;
  */
 struct qrtr_endpoint {
 	int (*xmit)(struct qrtr_endpoint *ep, struct sk_buff *skb);
+	/* Optional: data for user space through it wakes the system */
+	struct wakeup_source *ws;
 	/* private: not for endpoint use */
 	struct qrtr_node *node;
 };
