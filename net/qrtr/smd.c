@@ -4,7 +4,9 @@
  * Copyright (c) 2013, The Linux Foundation. All rights reserved.
  */
 
+#include <linux/device.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/skbuff.h>
 #include <linux/rpmsg.h>
 
@@ -75,6 +77,20 @@ static int qcom_smd_qrtr_probe(struct rpmsg_device *rpdev)
 
 	dev_set_drvdata(&rpdev->dev, qdev);
 
+	/*
+	 * The modem's channel (its GLINK edge is labelled "mpss"): its data
+	 * for user space wakes a suspended system (af_qrtr.c).
+	 */
+	{
+		const char *label;
+
+		if (rpdev->dev.parent && rpdev->dev.parent->of_node &&
+		    !of_property_read_string(rpdev->dev.parent->of_node,
+					     "label", &label) &&
+		    !strcmp(label, "mpss"))
+			qdev->ep.ws = wakeup_source_register(NULL, "qrtr-modem");
+	}
+
 	dev_dbg(&rpdev->dev, "Qualcomm SMD QRTR driver probed\n");
 
 	return 0;
@@ -85,6 +101,7 @@ static void qcom_smd_qrtr_remove(struct rpmsg_device *rpdev)
 	struct qrtr_smd_dev *qdev = dev_get_drvdata(&rpdev->dev);
 
 	qrtr_endpoint_unregister(&qdev->ep);
+	wakeup_source_unregister(qdev->ep.ws);
 
 	dev_set_drvdata(&rpdev->dev, NULL);
 }

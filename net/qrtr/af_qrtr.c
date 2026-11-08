@@ -3,6 +3,8 @@
  * Copyright (c) 2015, Sony Mobile Communications Inc.
  * Copyright (c) 2013, The Linux Foundation. All rights reserved.
  */
+#include <linux/device.h>
+#include <linux/suspend.h>
 #include <linux/module.h>
 #include <linux/netlink.h>
 #include <linux/qrtr.h>
@@ -165,6 +167,40 @@ static int qrtr_bcast_enqueue(struct qrtr_node *node, struct sk_buff *skb,
 			      struct sockaddr_qrtr *to);
 static struct qrtr_sock *qrtr_port_lookup(int port);
 static void qrtr_port_put(struct qrtr_sock *ipc);
+
+/*
+ * An endpoint with a wakeup source (the modem's: qrtr-smd) wakes a suspended
+ * system for a data packet to a user space socket (ModemManager: an
+ * incoming call, an SMS), not for one to a kernel client (IPA's QMI and
+ * the like answered the system going down, and woke it each time).  Off
+ * at run time: /sys/module/qrtr/parameters/wake_on_data.
+ */
+static bool wake_on_data = true;
+module_param(wake_on_data, bool, 0644);
+MODULE_PARM_DESC(wake_on_data, "Data for user space from a wakeup endpoint wakes the system");
+
+/*
+ * When set, only data from these source ports wakes the system: the modem's
+ * network and data services send indications every few seconds (signal,
+ * registration) and kept a suspend from holding; user space lists the ports
+ * of the voice and messaging services (qrtr-lookup).  Empty: any port.
+ */
+static int wake_ports[8];
+static int n_wake_ports;
+module_param_array(wake_ports, int, &n_wake_ports, 0644);
+MODULE_PARM_DESC(wake_ports, "Source ports whose data wakes the system (empty: all)");
+
+static bool qrtr_wake_port(u32 port)
+{
+	int i, n = READ_ONCE(n_wake_ports);
+
+	if (!n)
+		return true;
+	for (i = 0; i < n && i < ARRAY_SIZE(wake_ports); i++)
+		if (READ_ONCE(wake_ports[i]) == port)
+			return true;
+	return false;
+}
 
 /* Release node resources and free the node.
  *
@@ -539,6 +575,20 @@ int qrtr_endpoint_post(struct qrtr_endpoint *ep, const void *data, size_t len)
 		ipc = qrtr_port_lookup(cb->dst_port);
 		if (!ipc)
 			goto err;
+
+		if (ep->ws && cb->type == QRTR_TYPE_DATA) {
+			bool user = !ipc->sk.sk_kern_sock;
+			bool wake = user && READ_ONCE(wake_on_data) &&
+				    qrtr_wake_port(cb->src_port);
+
+			if (pm_suspend_target_state != PM_SUSPEND_ON)
+				pr_info_ratelimited("qrtr: data %u:%u -> %s port %u while suspending%s\n",
+						    cb->src_node, cb->src_port,
+						    user ? "user" : "kernel", cb->dst_port,
+						    wake ? ": wakeup" : "");
+			if (wake)
+				pm_wakeup_ws_event(ep->ws, 1000, true);
+		}
 
 		if (sock_queue_rcv_skb(&ipc->sk, skb)) {
 			qrtr_port_put(ipc);
