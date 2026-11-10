@@ -2054,10 +2054,13 @@ static LIST_HEAD(qcom_scm_qseecom_listeners);
 
 /*
  * An app that keeps asking for service without ever making progress would
- * otherwise spin here forever with the call lock held. The real bound is set
- * by the app; this only stops a broken one from taking the machine with it.
+ * otherwise spin here forever with the call lock held. Progress is a request
+ * the listener served: how many of those one command needs is the app's
+ * business (a fingerprint app reads its template store in 20 KB pieces, a
+ * few hundred requests for a handful of files). Only requests that keep
+ * failing are a loop, and this bounds those.
  */
-#define QSEECOM_MAX_LISTENER_ROUNDS		256
+#define QSEECOM_MAX_FAILED_ROUNDS		16
 
 static struct qcom_scm_qseecom_listener *qcom_scm_qseecom_listener_find(u32 id)
 {
@@ -2149,26 +2152,6 @@ static int qcom_scm_qseecom_service_listeners(struct qcom_scm_qseecom_resp *res)
 
 		id = res->data;
 
-		if (++rounds > QSEECOM_MAX_LISTENER_ROUNDS) {
-			/*
-			 * Answer failure before giving up. The application is
-			 * parked in TZ waiting for this listener, and leaving
-			 * it there makes every later QSEECOM call return
-			 * -EBUSY until the device is power cycled -- so tell
-			 * it the request failed and let it error out instead.
-			 */
-			dev_err(__scm->dev,
-				"qseecom: listener %u will not settle, failing it\n",
-				id);
-			ret = qcom_scm_qseecom_listener_respond(id,
-					QSEECOM_LISTENER_FAILURE, res);
-			if (ret)
-				dev_err(__scm->dev,
-					"qseecom: could not fail listener %u (%d); the application stays parked and the interface is stuck until reboot\n",
-					id, ret);
-			return -ELOOP;
-		}
-
 		listener = qcom_scm_qseecom_listener_find(id);
 		if (listener) {
 			status = listener->service(listener);
@@ -2179,12 +2162,31 @@ static int qcom_scm_qseecom_service_listeners(struct qcom_scm_qseecom_resp *res)
 			status = QSEECOM_LISTENER_FAILURE;
 		}
 
+		if (status == QSEECOM_LISTENER_SUCCESS)
+			rounds = 0;
+		else
+			rounds++;
+
+		/*
+		 * The answer goes to TZ in any case. The application is parked
+		 * there waiting for it, and leaving it unanswered makes every
+		 * later QSEECOM call return -EBUSY until the device is power
+		 * cycled -- so even when giving up below, tell it the request
+		 * failed and let it error out instead.
+		 */
 		ret = qcom_scm_qseecom_listener_respond(id, status, res);
 		if (ret) {
 			dev_err(__scm->dev,
 				"qseecom: failed to answer listener %u: %d\n",
 				id, ret);
 			return ret;
+		}
+
+		if (rounds > QSEECOM_MAX_FAILED_ROUNDS) {
+			dev_err(__scm->dev,
+				"qseecom: listener %u failed %u requests in a row, giving up on the command\n",
+				id, rounds);
+			return -ELOOP;
 		}
 	}
 
