@@ -800,7 +800,7 @@ static int qseecom_tee_invoke_func(struct tee_context *ctx,
 	struct qseecom_tee_session *sess;
 	size_t req_size, rsp_size;
 	u32 app_gen;
-	bool found;
+	bool found, req_inout;
 	void *req, *rsp;
 	unsigned int i;
 	u32 app_id;
@@ -840,6 +840,8 @@ static int qseecom_tee_invoke_func(struct tee_context *ctx,
 				 &req, &req_size);
 	if (ret)
 		return ret;
+	req_inout = (param[0].attr & TEE_IOCTL_PARAM_ATTR_TYPE_MASK) ==
+		    TEE_IOCTL_PARAM_ATTR_TYPE_MEMREF_INOUT;
 
 	ret = qseecom_tee_memref(&param[1], TEE_IOCTL_PARAM_ATTR_TYPE_MEMREF_OUTPUT,
 				 &rsp, &rsp_size);
@@ -953,6 +955,16 @@ static int qseecom_tee_invoke_func(struct tee_context *ctx,
 						b + req_size, rsp_size);
 		if (!ret) {
 			memcpy(rsp, b + req_size, rsp_size);
+
+			/*
+			 * Android's QSEECom_send_cmd() lets a client pass one
+			 * buffer as both request and response, and trusted
+			 * applications written against that answer in place,
+			 * over the request. A client that marks the request
+			 * INOUT asks for what the application left there.
+			 */
+			if (req_inout)
+				memcpy(req, b, req_size);
 
 			off = PAGE_ALIGN(req_size + rsp_size);
 			for (k = 2; k < arg->num_params; k += 2) {
