@@ -144,7 +144,15 @@ int qcom_tzmem_shm_bridge_create(phys_addr_t paddr, size_t size, u64 *handle)
 			"SHM Bridge failed: ret %d paddr 0x%pa, size %zu\n",
 			ret, &paddr, size);
 
-		return ret;
+		/*
+		 * When the SMC itself went through, this is the firmware's
+		 * own status, a positive number. Callers feed the return
+		 * value to ERR_PTR(), and a positive value is not an error
+		 * pointer: qcom_tzmem_pool_new() would hand it out as a pool
+		 * and the first qcom_tzmem_alloc() on it dereferences a small
+		 * integer.
+		 */
+		return ret < 0 ? ret : -EIO;
 	}
 
 	return 0;
