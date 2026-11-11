@@ -3113,6 +3113,8 @@
 			interrupts = <GIC_SPI 296 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 79 IRQ_TYPE_LEVEL_HIGH>;
 			clocks = <&txmacro>;
+			/* TCSR bit 0 at 0xa04c routes the TX data line to the wake irq */
+			qcom,wake-syscon = <&tcsr_regs 0xa04c 0x1>;
 			clock-names = "iface";
 
 			resets = <&lpasscc 0>;

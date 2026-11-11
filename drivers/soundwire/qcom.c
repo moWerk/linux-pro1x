@@ -6,6 +6,7 @@
 #include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/kernel.h>
+#include <linux/mfd/syscon.h>
 #include <linux/module.h>
 #include <linux/debugfs.h>
 #include <linux/of.h>
@@ -203,6 +204,10 @@ struct qcom_swrm_ctrl {
 	int irq;
 	unsigned int version;
 	int wake_irq;
+	/* optional register that routes the data line to wake_irq in clock stop */
+	struct regmap *wake_syscon;
+	u32 wake_reg;
+	u32 wake_mask;
 	int num_din_ports;
 	int num_dout_ports;
 	int nports;
@@ -1662,6 +1667,29 @@ static int qcom_swrm_probe(struct platform_device *pdev)
 			dev_err(dev, "Failed to request soundwire wake irq\n");
 			goto err_init;
 		}
+
+		/*
+		 * On some SoCs the data line reaches the wake interrupt only while
+		 * a bit in a TCSR register is set; without it a Slave that signals
+		 * a wake in clock stop (a WCD codec reporting a jack plug) is never
+		 * heard until something else resumes the bus.
+		 */
+		if (of_property_present(dev->of_node, "qcom,wake-syscon")) {
+			unsigned int args[2];
+			struct regmap *rm;
+
+			rm = syscon_regmap_lookup_by_phandle_args(dev->of_node,
+								  "qcom,wake-syscon",
+								  2, args);
+			if (IS_ERR(rm)) {
+				ret = PTR_ERR(rm);
+				dev_err(dev, "Failed to get wake syscon: %d\n", ret);
+				goto err_init;
+			}
+			ctrl->wake_syscon = rm;
+			ctrl->wake_reg = args[0];
+			ctrl->wake_mask = args[1];
+		}
 	}
 
 	ctrl->bus.controller_id = -1;
@@ -1728,6 +1756,10 @@ static int __maybe_unused swrm_runtime_resume(struct device *dev)
 		if (!irqd_irq_disabled(irq_get_irq_data(ctrl->wake_irq)))
 			disable_irq_nosync(ctrl->wake_irq);
 	}
+
+	if (ctrl->wake_syscon)
+		regmap_update_bits(ctrl->wake_syscon, ctrl->wake_reg,
+				   ctrl->wake_mask, 0);
 
 	clk_prepare_enable(ctrl->hclk);
 
@@ -1816,6 +1848,10 @@ static int __maybe_unused swrm_runtime_suspend(struct device *dev)
 	clk_disable_unprepare(ctrl->hclk);
 
 	usleep_range(300, 305);
+
+	if (ctrl->wake_syscon)
+		regmap_update_bits(ctrl->wake_syscon, ctrl->wake_reg,
+				   ctrl->wake_mask, ctrl->wake_mask);
 
 	if (ctrl->wake_irq > 0) {
 		if (irqd_irq_disabled(irq_get_irq_data(ctrl->wake_irq)))
