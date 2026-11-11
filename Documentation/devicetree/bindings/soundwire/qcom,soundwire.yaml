@@ -73,6 +73,17 @@ properties:
 
   wakeup-source: true
 
+  qcom,wake-syscon:
+    $ref: /schemas/types.yaml#/definitions/phandle-array
+    items:
+      - items:
+          - description: phandle to the syscon holding the wake enable
+          - description: offset of the register in the syscon
+          - description: mask of the bits that route the data line to the wake interrupt
+    description:
+      Register that has to be set while the bus is in clock stop for a Slave
+      wake on the data line to raise the wake interrupt (second interrupt).
+
   qcom,din-ports:
     $ref: /schemas/types.yaml#/definitions/uint32
     description: count of data in ports
