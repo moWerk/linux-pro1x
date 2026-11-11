@@ -334,8 +334,14 @@ static struct snd_soc_jack_pin qcom_headset_jack_pins[] = {
 		.mask = SND_JACK_MICROPHONE,
 	},
 	{
+		/*
+		 * MBHC reports high impedance headphones (and any plug it cannot
+		 * measure) as SND_JACK_LINEOUT. Both use the headphone output, so
+		 * let the Headphone Jack control follow line out plugs too:
+		 * without it such a plug changes no jack control at all.
+		 */
 		.pin = "Headphone Jack",
-		.mask = SND_JACK_HEADPHONE,
+		.mask = SND_JACK_HEADPHONE | SND_JACK_LINEOUT,
 	},
 };
 
