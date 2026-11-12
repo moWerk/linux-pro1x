@@ -106,6 +106,8 @@ struct wcd937x_priv {
 	struct gpio_desc *reset_gpio;
 
 	atomic_t rx_clk_cnt;
+	/* RX1-RX3 inputs that are powered; the RX clocks go off with the last one */
+	unsigned long rx_active;
 	atomic_t ana_clk_count;
 };
 
@@ -848,9 +850,15 @@ static int wcd937x_enable_rx1(struct snd_soc_dapm_widget *w,
 			      int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
+
+	if (event == SND_SOC_DAPM_PRE_PMU)
+		set_bit(0, &wcd937x->rx_active);
 
 	if (event == SND_SOC_DAPM_POST_PMD) {
-		wcd937x_rx_clk_disable(component);
+		clear_bit(0, &wcd937x->rx_active);
+		if (!wcd937x->rx_active)
+			wcd937x_rx_clk_disable(component);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_CDC_DIG_CLK_CTL,
 					      BIT(0), 0x00);
@@ -863,9 +871,15 @@ static int wcd937x_enable_rx2(struct snd_soc_dapm_widget *w,
 			      struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
+
+	if (event == SND_SOC_DAPM_PRE_PMU)
+		set_bit(1, &wcd937x->rx_active);
 
 	if (event == SND_SOC_DAPM_POST_PMD) {
-		wcd937x_rx_clk_disable(component);
+		clear_bit(1, &wcd937x->rx_active);
+		if (!wcd937x->rx_active)
+			wcd937x_rx_clk_disable(component);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_CDC_DIG_CLK_CTL,
 					      BIT(1), 0x00);
@@ -879,10 +893,16 @@ static int wcd937x_enable_rx3(struct snd_soc_dapm_widget *w,
 			      int event)
 {
 	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
+
+	if (event == SND_SOC_DAPM_PRE_PMU)
+		set_bit(2, &wcd937x->rx_active);
 
 	if (event == SND_SOC_DAPM_POST_PMD) {
 		usleep_range(6000, 6010);
-		wcd937x_rx_clk_disable(component);
+		clear_bit(2, &wcd937x->rx_active);
+		if (!wcd937x->rx_active)
+			wcd937x_rx_clk_disable(component);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_CDC_DIG_CLK_CTL,
 					      BIT(2), 0x00);
