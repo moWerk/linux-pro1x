@@ -258,6 +258,15 @@ int q6afe_port_start(struct q6afe_port *port);
 int q6afe_port_stop(struct q6afe_port *port);
 void q6afe_port_put(struct q6afe_port *port);
 int q6afe_get_port_id(int index);
+typedef void (*q6afe_rt_proxy_cb)(u32 opcode, u32 status, u16 event,
+				  void *priv);
+int q6afe_rt_proxy_register(struct device *dev, int port_index,
+			    q6afe_rt_proxy_cb cb, void *priv);
+void q6afe_rt_proxy_unregister(struct device *dev, int port_index);
+int q6afe_memory_map(struct device *dev, u64 addr, size_t size, u32 *handle);
+void q6afe_memory_unmap(struct device *dev, u32 handle);
+int q6afe_rt_proxy_data(struct device *dev, int port_index, u64 addr,
+			u32 handle, u32 bytes);
 void q6afe_rt_proxy_port_prepare(struct q6afe_port *port,
 				 struct q6afe_rt_proxy_cfg *cfg);
 void q6afe_usb_port_prepare(struct q6afe_port *port,
