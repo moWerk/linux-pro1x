@@ -92,6 +92,20 @@ static int q6hdmi_hw_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
+static int q6afe_rt_proxy_hw_params(struct snd_pcm_substream *substream,
+				    struct snd_pcm_hw_params *params,
+				    struct snd_soc_dai *dai)
+{
+	struct q6afe_dai_data *dai_data = dev_get_drvdata(dai->dev);
+	struct q6afe_rt_proxy_cfg *rt = &dai_data->port_config[dai->id].rt_proxy;
+
+	rt->sample_rate = params_rate(params);
+	rt->num_channels = params_channels(params);
+	rt->frame_size = params_period_bytes(params);
+
+	return 0;
+}
+
 static int q6afe_usb_hw_params(struct snd_pcm_substream *substream,
 			       struct snd_pcm_hw_params *params,
 			       struct snd_soc_dai *dai)
@@ -434,6 +448,11 @@ static int q6afe_dai_prepare(struct snd_pcm_substream *substream,
 		q6afe_usb_port_prepare(dai_data->port[dai->id],
 				       &dai_data->port_config[dai->id].usb_audio);
 		break;
+	case RT_PROXY_RX_1:
+	case RT_PROXY_TX_1:
+		q6afe_rt_proxy_port_prepare(dai_data->port[dai->id],
+					    &dai_data->port_config[dai->id].rt_proxy);
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -668,6 +687,9 @@ static const struct snd_soc_dapm_route q6afe_dapm_routes[] = {
 	/* USB playback AFE port receives data for playback, hence use the RX port */
 	{"USB Playback", NULL, "USB_RX"},
 
+	{"RT_PROXY_RX_1 Playback", NULL, "RT_PROXY_RX_1"},
+	{"RT_PROXY_TX_1", NULL, "RT_PROXY_TX_1 Capture"},
+
 	{"LPI RX0 MI2S Playback", NULL, "LPI_MI2S_RX_0"},
 	{"LPI_MI2S_TX_0", NULL, "LPI TX0 MI2S Capture"},
 	{"LPI RX1 MI2S Playback", NULL, "LPI_MI2S_RX_1"},
@@ -724,6 +746,14 @@ static const struct snd_soc_dai_ops q6afe_usb_ops = {
 	 * parameters within the AFE command, which is provided by the PCM core
 	 * during the prepare() stage.
 	 */
+};
+
+static const struct snd_soc_dai_ops q6rt_proxy_ops = {
+	.probe		= msm_dai_q6_dai_probe,
+	.remove		= msm_dai_q6_dai_remove,
+	.prepare	= q6afe_dai_prepare,
+	.shutdown	= q6afe_dai_shutdown,
+	.hw_params	= q6afe_rt_proxy_hw_params,
 };
 
 static const struct snd_soc_dai_ops q6hdmi_ops = {
@@ -1028,6 +1058,8 @@ static const struct snd_soc_dapm_widget q6afe_dai_widgets[] = {
 		0, SND_SOC_NOPM, 0, 0),
 
 	SND_SOC_DAPM_AIF_IN("USB_RX", NULL, 0, SND_SOC_NOPM, 0, 0),
+	SND_SOC_DAPM_AIF_IN("RT_PROXY_RX_1", NULL, 0, SND_SOC_NOPM, 0, 0),
+	SND_SOC_DAPM_AIF_OUT("RT_PROXY_TX_1", NULL, 0, SND_SOC_NOPM, 0, 0),
 
 	SND_SOC_DAPM_AIF_IN("LPI_MI2S_RX_0", NULL,
 		0, SND_SOC_NOPM, 0, 0),
@@ -1175,6 +1207,7 @@ static int q6afe_dai_dev_probe(struct platform_device *pdev)
 	cfg.q6tdm_ops = &q6tdm_ops;
 	cfg.q6dma_ops = &q6dma_ops;
 	cfg.q6usb_ops = &q6afe_usb_ops;
+	cfg.q6rt_proxy_ops = &q6rt_proxy_ops;
 	dais = q6dsp_audio_ports_set_config(dev, &cfg, &num_dais);
 
 	return devm_snd_soc_register_component(dev, &q6afe_dai_component, dais, num_dais);
