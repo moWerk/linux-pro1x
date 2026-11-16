@@ -271,6 +271,8 @@ static const struct snd_kcontrol_new voicemmode1_tx_mixer_controls[] = {
 		       q6voice_get_mixer_capture, q6voice_put_mixer_capture),
 	SOC_SINGLE_EXT("VA_CODEC_DMA_TX_0", VA_CODEC_DMA_TX_0, VOICEMMODE1, 1, 0,
 		       q6voice_get_mixer_capture, q6voice_put_mixer_capture),
+	SOC_SINGLE_EXT("RT_PROXY_TX_1", RT_PROXY_TX_1, VOICEMMODE1, 1, 0,
+		       q6voice_get_mixer_capture, q6voice_put_mixer_capture),
 	SOC_SINGLE_EXT("SEN_MI2S_TX", SENARY_MI2S_TX, VOICEMMODE1, 1, 0,
 		       q6voice_get_mixer_capture, q6voice_put_mixer_capture),
 };
@@ -317,6 +319,13 @@ static const struct snd_kcontrol_new rx_codec_dma_rx_0_mixer_controls[] = {
 		       q6voice_get_mixer_playback, q6voice_put_mixer_playback),
 };
 
+static const struct snd_kcontrol_new rt_proxy_rx_1_mixer_controls[] = {
+	SOC_SINGLE_EXT("CS-Voice", RT_PROXY_RX_1, CS_VOICE, 1, 0,
+		       q6voice_get_mixer_playback, q6voice_put_mixer_playback),
+	SOC_SINGLE_EXT("VoiceMMode1", RT_PROXY_RX_1, VOICEMMODE1, 1, 0,
+		       q6voice_get_mixer_playback, q6voice_put_mixer_playback),
+};
+
 static const struct snd_kcontrol_new senary_mi2s_rx_mixer_controls[] = {
 	SOC_SINGLE_EXT("CS-Voice", SENARY_MI2S_RX, CS_VOICE, 1, 0,
 		       q6voice_get_mixer_playback, q6voice_put_mixer_playback),
@@ -356,6 +365,9 @@ static const struct snd_soc_dapm_widget q6voice_dapm_widgets[] = {
 	SND_SOC_DAPM_MIXER("RX_CODEC_DMA_RX_0 Voice Mixer", SND_SOC_NOPM, 0, 0,
 			   rx_codec_dma_rx_0_mixer_controls,
 			   ARRAY_SIZE(rx_codec_dma_rx_0_mixer_controls)),
+	SND_SOC_DAPM_MIXER("RT_PROXY_RX_1 Voice Mixer", SND_SOC_NOPM, 0, 0,
+			   rt_proxy_rx_1_mixer_controls,
+			   ARRAY_SIZE(rt_proxy_rx_1_mixer_controls)),
 };
 
 static const struct snd_soc_dapm_route q6voice_dapm_routes[] = {
@@ -376,6 +388,7 @@ static const struct snd_soc_dapm_route q6voice_dapm_routes[] = {
 	{ "VoiceMMode1 Capture Mixer",	"TX_CODEC_DMA_TX_3",	"TX_CODEC_DMA_TX_3" },
 	{ "VoiceMMode1 Capture Mixer",	"TX_CODEC_DMA_TX_4",	"TX_CODEC_DMA_TX_4" },
 	{ "VoiceMMode1 Capture Mixer",	"VA_CODEC_DMA_TX_0",	"VA_CODEC_DMA_TX_0" },
+	{ "VoiceMMode1 Capture Mixer",	"RT_PROXY_TX_1",	"RT_PROXY_TX_1" },
 	{ "VoiceMMode1 Capture Mixer",	"SEN_MI2S_TX",	"SEN_MI2S_TX" },
 	{ "VOICEMMODE1_UL1",		NULL,		"VoiceMMode1 Capture Mixer" },
 
@@ -393,6 +406,8 @@ static const struct snd_soc_dapm_route q6voice_dapm_routes[] = {
 	{ "SEN_MI2S_RX Voice Mixer",	"VoiceMMode1",	"VOICEMMODE1_DL1" },
 	{ "RX_CODEC_DMA_RX_0 Voice Mixer", "CS-Voice",	"CS-VOICE_DL1" },
 	{ "RX_CODEC_DMA_RX_0 Voice Mixer", "VoiceMMode1", "VOICEMMODE1_DL1" },
+	{ "RT_PROXY_RX_1 Voice Mixer", "CS-Voice",	"CS-VOICE_DL1" },
+	{ "RT_PROXY_RX_1 Voice Mixer", "VoiceMMode1", "VOICEMMODE1_DL1" },
 
 	{ "PRI_MI2S_RX",		NULL,		"PRI_MI2S_RX Voice Mixer" },
 	{ "SEC_MI2S_RX",		NULL,		"SEC_MI2S_RX Voice Mixer" },
@@ -401,6 +416,7 @@ static const struct snd_soc_dapm_route q6voice_dapm_routes[] = {
 	{ "QUIN_MI2S_RX",		NULL,		"QUIN_MI2S_RX Voice Mixer" },
 	{ "SEN_MI2S_RX",		NULL,		"SEN_MI2S_RX Voice Mixer" },
 	{ "RX_CODEC_DMA_RX_0",		NULL,		"RX_CODEC_DMA_RX_0 Voice Mixer" },
+	{ "RT_PROXY_RX_1",		NULL,		"RT_PROXY_RX_1 Voice Mixer" },
 };
 
 static unsigned int q6voice_reg_read(struct snd_soc_component *component,
