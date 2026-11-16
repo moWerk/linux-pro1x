@@ -960,6 +960,14 @@
 	status = "okay";
 };
 
+&q6afe {
+	/* host side of the real-time proxy ports: a call's audio for a Bluetooth headset */
+	rt-proxy {
+		compatible = "qcom,q6afe-rt-proxy";
+		iommus = <&apps_smmu 0x1c1 0x0>;
+	};
+};
+
 &qupv3_id_0 {
 	status = "okay";
 };
