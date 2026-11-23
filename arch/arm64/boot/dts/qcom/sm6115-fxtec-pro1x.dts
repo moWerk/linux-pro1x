@@ -1536,6 +1536,14 @@
 		vio-supply = <&vreg_l7p>;
 	};
 
+	/* rear module EEPROM: per-unit calibration (lens shading, AWB, AF) */
+	rear_eeprom: eeprom@50 {
+		compatible = "atmel,24c64";
+		reg = <0x50>;
+		read-only;
+		vcc-supply = <&vreg_l7p>;
+	};
+
 	rear_camera: camera@10 {
 		compatible = "sony,imx582";
 		reg = <0x10>;
