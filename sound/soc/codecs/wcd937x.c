@@ -104,6 +104,8 @@ struct wcd937x_priv {
 	struct mutex wd_irq_lock;
 	bool comp1_enable;
 	bool comp2_enable;
+	bool hphl_enable;
+	bool hphr_enable;
 
 	struct gpio_desc *us_euro_gpio;
 	struct gpio_desc *reset_gpio;
@@ -349,6 +351,7 @@ static int wcd937x_codec_hphl_dac_event(struct snd_soc_dapm_widget *w,
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
+		wcd937x->hphl_enable = true;
 		wcd937x_rx_clk_enable(component);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_CDC_DIG_CLK_CTL,
@@ -405,6 +408,7 @@ static int wcd937x_codec_hphl_dac_event(struct snd_soc_dapm_widget *w,
 					      BIT(1), 0x00);
 		break;
 	case SND_SOC_DAPM_POST_PMD:
+		wcd937x->hphl_enable = false;
 		snd_soc_component_update_bits(component,
 					      WCD937X_HPH_NEW_INT_RDAC_HD2_CTL_L,
 					      0x0f, BIT(0));
@@ -424,6 +428,7 @@ static int wcd937x_codec_hphr_dac_event(struct snd_soc_dapm_widget *w,
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
+		wcd937x->hphr_enable = true;
 		wcd937x_rx_clk_enable(component);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_CDC_DIG_CLK_CTL, BIT(1), BIT(1));
@@ -474,6 +479,7 @@ static int wcd937x_codec_hphr_dac_event(struct snd_soc_dapm_widget *w,
 					      BIT(1), 0x00);
 		break;
 	case SND_SOC_DAPM_POST_PMD:
+		wcd937x->hphr_enable = false;
 		snd_soc_component_update_bits(component,
 					      WCD937X_HPH_NEW_INT_RDAC_HD2_CTL_R,
 					      0x0f, BIT(0));
@@ -616,16 +622,16 @@ static void wcd937x_wd_irq_put(struct wcd937x_priv *wcd937x, int irq)
 	mutex_unlock(&wcd937x->wd_irq_lock);
 }
 
-static int wcd937x_codec_enable_hphr_pa(struct snd_soc_dapm_widget *w,
-					struct snd_kcontrol *kcontrol,
-					int event)
+/*
+ * The HPHR PA is switched from the SoundWire DAI mute_stream callback, not as a DAPM
+ * widget: it has to change state while the SoundWire stream runs, or it pops.
+ */
+static void wcd937x_codec_enable_hphr_pa(struct snd_soc_component *component, bool enable)
 {
-	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
 	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
 	int hph_mode = wcd937x->hph_mode;
 
-	switch (event) {
-	case SND_SOC_DAPM_PRE_PMU:
+	if (enable) {
 		wcd_clsh_ctrl_set_state(wcd937x->clsh_info,
 					WCD_CLSH_EVENT_PRE_DAC,
 					WCD_CLSH_STATE_HPHR,
@@ -637,8 +643,8 @@ static int wcd937x_codec_enable_hphr_pa(struct snd_soc_dapm_widget *w,
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_PDM_WD_CTL1,
 					      0x07, 0x03);
-		break;
-	case SND_SOC_DAPM_POST_PMU:
+		snd_soc_component_update_bits(component, WCD937X_ANA_HPH,
+					      BIT(6), BIT(6));
 		if (test_bit(HPH_PA_DELAY, &wcd937x->status_mask)) {
 			if (wcd937x->comp2_enable)
 				usleep_range(7000, 7100);
@@ -655,13 +661,12 @@ static int wcd937x_codec_enable_hphr_pa(struct snd_soc_dapm_widget *w,
 						      WCD937X_ANA_RX_SUPPLIES,
 						      BIT(1), BIT(1));
 		wcd937x_wd_irq_get(wcd937x, wcd937x->hphr_pdm_wd_int);
-		break;
-	case SND_SOC_DAPM_PRE_PMD:
+	} else {
 		wcd937x_wd_irq_put(wcd937x, wcd937x->hphr_pdm_wd_int);
 		set_bit(HPH_PA_DELAY, &wcd937x->status_mask);
 		wcd_mbhc_event_notify(wcd937x->wcd_mbhc, WCD_EVENT_PRE_HPHR_PA_OFF);
-		break;
-	case SND_SOC_DAPM_POST_PMD:
+		snd_soc_component_update_bits(component, WCD937X_ANA_HPH,
+					      BIT(6), 0x00);
 		if (test_bit(HPH_PA_DELAY, &wcd937x->status_mask)) {
 			if (wcd937x->comp2_enable)
 				usleep_range(7000, 7100);
@@ -679,22 +684,19 @@ static int wcd937x_codec_enable_hphr_pa(struct snd_soc_dapm_widget *w,
 					WCD_CLSH_EVENT_POST_PA,
 					WCD_CLSH_STATE_HPHR,
 					hph_mode);
-		break;
 	}
-
-	return 0;
 }
 
-static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
-					struct snd_kcontrol *kcontrol,
-					int event)
+/*
+ * The HPHL PA is switched from the SoundWire DAI mute_stream callback, not as a DAPM
+ * widget: it has to change state while the SoundWire stream runs, or it pops.
+ */
+static void wcd937x_codec_enable_hphl_pa(struct snd_soc_component *component, bool enable)
 {
-	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
 	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
 	int hph_mode = wcd937x->hph_mode;
 
-	switch (event) {
-	case SND_SOC_DAPM_PRE_PMU:
+	if (enable) {
 		wcd_clsh_ctrl_set_state(wcd937x->clsh_info,
 					WCD_CLSH_EVENT_PRE_DAC,
 					WCD_CLSH_STATE_HPHL,
@@ -705,8 +707,8 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
 		set_bit(HPH_PA_DELAY, &wcd937x->status_mask);
 		snd_soc_component_update_bits(component,
 					      WCD937X_DIGITAL_PDM_WD_CTL0, 0x07, 0x03);
-		break;
-	case SND_SOC_DAPM_POST_PMU:
+		snd_soc_component_update_bits(component, WCD937X_ANA_HPH,
+					      BIT(7), BIT(7));
 		if (test_bit(HPH_PA_DELAY, &wcd937x->status_mask)) {
 			if (!wcd937x->comp1_enable)
 				usleep_range(20000, 20100);
@@ -723,13 +725,12 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
 						      WCD937X_ANA_RX_SUPPLIES,
 						      BIT(1), BIT(1));
 		wcd937x_wd_irq_get(wcd937x, wcd937x->hphl_pdm_wd_int);
-		break;
-	case SND_SOC_DAPM_PRE_PMD:
+	} else {
 		wcd937x_wd_irq_put(wcd937x, wcd937x->hphl_pdm_wd_int);
 		set_bit(HPH_PA_DELAY, &wcd937x->status_mask);
 		wcd_mbhc_event_notify(wcd937x->wcd_mbhc, WCD_EVENT_PRE_HPHL_PA_OFF);
-		break;
-	case SND_SOC_DAPM_POST_PMD:
+		snd_soc_component_update_bits(component, WCD937X_ANA_HPH,
+					      BIT(7), 0x00);
 		if (test_bit(HPH_PA_DELAY, &wcd937x->status_mask)) {
 			if (!wcd937x->comp1_enable)
 				usleep_range(20000, 20100);
@@ -747,10 +748,7 @@ static int wcd937x_codec_enable_hphl_pa(struct snd_soc_dapm_widget *w,
 					WCD_CLSH_EVENT_POST_PA,
 					WCD_CLSH_STATE_HPHL,
 					hph_mode);
-		break;
 	}
-
-	return 0;
 }
 
 static int wcd937x_codec_enable_aux_pa(struct snd_soc_dapm_widget *w,
@@ -2286,14 +2284,6 @@ static const struct snd_soc_dapm_widget wcd937x_dapm_widgets[] = {
 			   wcd937x_codec_enable_aux_pa,
 			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
 			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
-	SND_SOC_DAPM_PGA_E("HPHL PGA", WCD937X_ANA_HPH, 7, 0, NULL, 0,
-			   wcd937x_codec_enable_hphl_pa,
-			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
-			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
-	SND_SOC_DAPM_PGA_E("HPHR PGA", WCD937X_ANA_HPH, 6, 0, NULL, 0,
-			   wcd937x_codec_enable_hphr_pa,
-			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
-			   SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
 
 	SND_SOC_DAPM_DAC_E("RDAC1", NULL, SND_SOC_NOPM, 0, 0,
 			   wcd937x_codec_hphl_dac_event,
@@ -2449,16 +2439,14 @@ static const struct snd_soc_dapm_route wcd937x_audio_map[] = {
 	{ "RX1", NULL, "IN1_HPHL" },
 	{ "RDAC1", NULL, "RX1" },
 	{ "HPHL_RDAC", "Switch", "RDAC1" },
-	{ "HPHL PGA", NULL, "HPHL_RDAC" },
-	{ "HPHL", NULL, "HPHL PGA" },
+	{ "HPHL", NULL, "HPHL_RDAC" },
 
 	{ "IN2_HPHR", NULL, "VDD_BUCK" },
 	{ "IN2_HPHR", NULL, "CLS_H_PORT" },
 	{ "RX2", NULL, "IN2_HPHR" },
 	{ "RDAC2", NULL, "RX2" },
 	{ "HPHR_RDAC", "Switch", "RDAC2" },
-	{ "HPHR PGA", NULL, "HPHR_RDAC" },
-	{ "HPHR", NULL, "HPHR PGA" },
+	{ "HPHR", NULL, "HPHR_RDAC" },
 
 	{ "IN3_AUX", NULL, "VDD_BUCK" },
 	{ "IN3_AUX", NULL, "CLS_H_PORT" },
@@ -2776,9 +2764,27 @@ static int wcd937x_get_channel_map(const struct snd_soc_dai *dai,
 	return 0;
 }
 
+static int wcd937x_codec_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
+{
+	struct snd_soc_component *component = dai->component;
+	struct wcd937x_priv *wcd937x = snd_soc_component_get_drvdata(component);
+
+	/* the TX DAI shares these ops: only playback drives the headphone PAs */
+	if (stream != SNDRV_PCM_STREAM_PLAYBACK)
+		return 0;
+
+	if (wcd937x->hphl_enable)
+		wcd937x_codec_enable_hphl_pa(component, !mute);
+	if (wcd937x->hphr_enable)
+		wcd937x_codec_enable_hphr_pa(component, !mute);
+
+	return 0;
+}
+
 static const struct snd_soc_dai_ops wcd937x_sdw_dai_ops = {
 	.hw_params = wcd937x_codec_hw_params,
 	.hw_free = wcd937x_codec_free,
+	.mute_stream = wcd937x_codec_mute_stream,
 	.set_stream = wcd937x_codec_set_sdw_stream,
 	.get_channel_map = wcd937x_get_channel_map,
 };
