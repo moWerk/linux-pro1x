@@ -1222,6 +1222,16 @@ static void dsi_wait4video_eng_busy(struct msm_dsi_host *msm_host)
 	if (!(msm_host->mode_flags & MIPI_DSI_MODE_VIDEO))
 		return;
 
+	/*
+	 * With BLOCK_DMA_WITHIN_FRAME enabled in dsi_ctrl_config(), the
+	 * hardware holds the DMA until the blanking period itself. Sleeping
+	 * past VIDEO_DONE misses short blankings and costs a whole frame per
+	 * command.
+	 */
+	if (msm_dsi_host_version_geq(msm_host, MSM_DSI_VER_MAJOR_6G,
+				     MSM_DSI_6G_VER_MINOR_V1_2))
+		return;
+
 	data = dsi_read(msm_host, REG_DSI_STATUS0);
 
 	/* if video mode engine is not busy, its because
