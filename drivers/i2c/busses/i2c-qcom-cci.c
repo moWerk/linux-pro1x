@@ -263,7 +263,7 @@ static void cci_init(struct cci *cci)
 		val = hw->tbuf;
 		writel(val, cci->base + CCI_I2C_Mm_SDA_CTL_2(i));
 
-		val = hw->scl_stretch_en << 8 | hw->trdhld << 4 | hw->tsp;
+		val = BIT(8) | hw->trdhld << 4 | hw->tsp; /* SCL stretching, always on */
 		writel(val, cci->base + CCI_I2C_Mm_MISC_CTL(i));
 	}
 }
