@@ -414,6 +414,7 @@ struct q6afe {
 	struct q6core_svc_api_info ainfo;
 	struct mutex lock;
 	struct aprv2_ibasic_rsp_result_t result;
+	uint32_t vote_result;
 	wait_queue_head_t wait;
 	struct list_head port_list;
 	spinlock_t port_list_lock;
@@ -1085,9 +1086,9 @@ static int q6afe_callback(struct apr_device *adev, const struct apr_resp_pkt *da
 	if (!data->payload_size)
 		return 0;
 
-	res = data->payload;
 	switch (hdr->opcode) {
 	case APR_BASIC_RSP_RESULT: {
+		res = data->payload;
 		/* the real-time proxy client handles its data statuses itself */
 		if (res->status &&
 		    res->opcode != AFE_PORT_DATA_CMD_RT_PROXY_PORT_READ_V2 &&
