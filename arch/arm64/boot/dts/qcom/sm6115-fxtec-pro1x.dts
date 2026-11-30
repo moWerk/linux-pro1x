@@ -1516,6 +1516,12 @@
 	vdd-3.3-ch0-supply = <&pm6125_l23a>;
 
 	qcom,calibration-variant = "Fxtec_QX1050";
+	/*
+	 * ath10k/WCN3990/hw1.0/qrb4210/firmware-5.bin declares the single-chan-info-per-channel
+	 * feature the wlanmdsp on this SoC uses; the top-level firmware-5.bin does not. board-2.bin
+	 * still comes from hw1.0/ (ath10k falls back when the subfolder has none).
+	 */
+	firmware-name = "qrb4210";
 
 	status = "okay";
 };
