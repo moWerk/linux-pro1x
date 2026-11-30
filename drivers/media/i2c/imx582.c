@@ -1143,13 +1143,21 @@ static const struct cci_reg_sequence imx582_mode_1984x1488_regs[] = {
 	{ CCI_REG8(0x4035), 0xf0 },
 };
 
+/*
+ * pixel_rate is the CSI-2 output rate, link frequency * 2 * 4 lanes / 10 bits,
+ * as V4L2 defines it; CAMSS sizes its VFE and CSID clocks from it. hts is the
+ * line length in units of that rate, so hts / pixel_rate gives the sensor's
+ * real line time (7872 / 576 MHz and 3040 / 321.6 MHz in the sensor's internal
+ * clock) and the frame rates stay as they were. The line length registers in
+ * the mode tables are not affected.
+ */
 static const struct imx582_mode imx582_modes[] = {
 	{
 		.width = 4000,
 		.height = 3000,
-		.hts = 7872,
+		.hts = 4994,
 		.vts_def = 3048,
-		.pixel_rate = 576000000,
+		.pixel_rate = 365440000,
 		.link_freq_idx = 0,
 		.crop = { .left = 0, .top = 0, .width = 8000, .height = 6000 },
 		.reg_list = { .num_of_regs = ARRAY_SIZE(imx582_mode_4000x3000_regs), .regs = imx582_mode_4000x3000_regs },
@@ -1157,9 +1165,9 @@ static const struct imx582_mode imx582_modes[] = {
 	{
 		.width = 1984,
 		.height = 1488,
-		.hts = 3040,
+		.hts = 2166,
 		.vts_def = 1570,
-		.pixel_rate = 321600000,
+		.pixel_rate = 229120000,
 		.link_freq_idx = 1,
 		.crop = { .left = 32, .top = 24, .width = 7936, .height = 5952 },
 		.reg_list = { .num_of_regs = ARRAY_SIZE(imx582_mode_1984x1488_regs), .regs = imx582_mode_1984x1488_regs },
@@ -1167,9 +1175,9 @@ static const struct imx582_mode imx582_modes[] = {
 	{
 		.width = 1984,
 		.height = 1080,
-		.hts = 3040,
+		.hts = 2166,
 		.vts_def = 1150,
-		.pixel_rate = 321600000,
+		.pixel_rate = 229120000,
 		.link_freq_idx = 1,
 		.crop = { .left = 32, .top = 832, .width = 7936, .height = 4320 },
 		.reg_list = { .num_of_regs = ARRAY_SIZE(imx582_mode_1920x1080_regs), .regs = imx582_mode_1920x1080_regs },
