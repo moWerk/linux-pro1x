@@ -106,6 +106,9 @@ struct wcd937x_priv {
 	bool comp2_enable;
 	bool hphl_enable;
 	bool hphr_enable;
+	/* PA state as switched by mute_stream, which may be called more than once */
+	bool hphl_pa_on;
+	bool hphr_pa_on;
 
 	struct gpio_desc *us_euro_gpio;
 	struct gpio_desc *reset_gpio;
@@ -2771,10 +2774,33 @@ static int wcd937x_codec_mute_stream(struct snd_soc_dai *dai, int mute, int stre
 	if (stream != SNDRV_PCM_STREAM_PLAYBACK)
 		return 0;
 
-	if (wcd937x->hphl_enable)
-		wcd937x_codec_enable_hphl_pa(component, !mute);
-	if (wcd937x->hphr_enable)
-		wcd937x_codec_enable_hphr_pa(component, !mute);
+	/*
+	 * ASoC may mute a stream more than once (on trigger and again on
+	 * hw_free) and unmute it again, so switch only on a state change:
+	 * every switch also counts a class-H user, and a second power-down
+	 * drives the buck and flyback counts below zero, after which VPOS and
+	 * VNEG are never enabled again and every RX output stays silent. A PA
+	 * that is on is switched off even when its DAC path is already down.
+	 */
+	if (mute) {
+		if (wcd937x->hphl_pa_on) {
+			wcd937x_codec_enable_hphl_pa(component, false);
+			wcd937x->hphl_pa_on = false;
+		}
+		if (wcd937x->hphr_pa_on) {
+			wcd937x_codec_enable_hphr_pa(component, false);
+			wcd937x->hphr_pa_on = false;
+		}
+	} else {
+		if (wcd937x->hphl_enable && !wcd937x->hphl_pa_on) {
+			wcd937x_codec_enable_hphl_pa(component, true);
+			wcd937x->hphl_pa_on = true;
+		}
+		if (wcd937x->hphr_enable && !wcd937x->hphr_pa_on) {
+			wcd937x_codec_enable_hphr_pa(component, true);
+			wcd937x->hphr_pa_on = true;
+		}
+	}
 
 	return 0;
 }
