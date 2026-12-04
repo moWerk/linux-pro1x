@@ -1653,7 +1653,18 @@ static int imx582_identify_module(struct imx582 *s)
 	u64 val;
 	int ret;
 
-	ret = cci_read(s->regmap, IMX582_REG_CHIP_ID, &val, NULL);
+	/*
+	 * The first access after power-up times out now and then (CCI queue
+	 * timeout, -110): the sensor shares vio (L7P) and its other supplies
+	 * with the other camera parts on the PM8008 and is not always ready
+	 * when they all power up together at boot. Retry a few times.
+	 */
+	for (int i = 0; i < 3; i++) {
+		ret = cci_read(s->regmap, IMX582_REG_CHIP_ID, &val, NULL);
+		if (!ret)
+			break;
+		msleep(10);
+	}
 	if (ret) {
 		dev_err(s->dev, "failed to read chip id\n");
 		return ret;
