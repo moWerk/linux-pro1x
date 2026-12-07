@@ -87,9 +87,15 @@ static int boe_bf060y8m_aj0_on(struct boe_bf060y8m_aj0 *boe)
 	 * level (0 while it is still disabled) before the display goes on, so
 	 * a wake does not flash bright, dim, then ramp up.
 	 */
+	/*
+	 * At least 1: while the backlight is still disabled the level is 0,
+	 * and with 0 the panel showed the new frame bright until the
+	 * backlight was enabled about 190 ms later (a flash on most wakes).
+	 * With 1 the flash shows on 2 of 6 wakes: the rest is not understood.
+	 */
 	if (boe->panel.backlight)
 		mipi_dsi_dcs_set_display_brightness_multi(&dsi_ctx,
-				backlight_get_brightness(boe->panel.backlight));
+				max(backlight_get_brightness(boe->panel.backlight), 1));
 
 	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
 	mipi_dsi_msleep(&dsi_ctx, 50);
