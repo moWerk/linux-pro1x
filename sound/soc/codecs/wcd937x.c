@@ -3019,7 +3019,13 @@ static int wcd937x_probe(struct platform_device *pdev)
 				"us-euro swap Control GPIO not found\n");
 
 	cfg = &wcd937x->mbhc_cfg;
-	cfg->swap_gnd_mic = wcd937x_swap_gnd_mic;
+	/*
+	 * Only with a US/Euro switch: the GPIO is optional, and without it the
+	 * handler toggled nothing but reported the plug as swapped, so the
+	 * detection kept retrying (as wcd939x registers it only with its mux).
+	 */
+	if (wcd937x->us_euro_gpio)
+		cfg->swap_gnd_mic = wcd937x_swap_gnd_mic;
 
 	ret = devm_regulator_bulk_get_enable(dev, ARRAY_SIZE(wcd937x_supplies),
 					     wcd937x_supplies);

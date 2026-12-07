@@ -1173,11 +1173,21 @@ static void wcd_correct_swch_plug(struct work_struct *work)
 	/* Mask ADC COMPLETE interrupt */
 	disable_irq_nosync(mbhc->intr_ids->mbhc_hs_ins_intr);
 
-	/* Check for cross connection */
+	/*
+	 * Check for cross connection. A board without a GND/MIC swap switch
+	 * (no swap_gnd_mic) cannot correct a swapped plug, and on the F(x)tec
+	 * Pro1-X the speaker amplifiers on the HPH lines bias them while they
+	 * are on, which reads as a cross connection: the plug was then
+	 * reported as removed until a later detection, 3 to 40 s with audio
+	 * playing. Without the switch, let the ADC measurement decide.
+	 */
 	do {
 		cross_conn = wcd_check_cross_conn(mbhc);
 		try++;
 	} while (try < mbhc->swap_thr);
+
+	if (cross_conn > 0 && !mbhc->cfg->swap_gnd_mic)
+		cross_conn = 0;
 
 	if (cross_conn > 0) {
 		plug_type = MBHC_PLUG_TYPE_GND_MIC_SWAP;
@@ -1243,6 +1253,8 @@ correct_plug_type:
 		if ((output_mv <= hs_threshold) && !is_pa_on) {
 			/* Check for cross connection*/
 			cross_conn = wcd_check_cross_conn(mbhc);
+			if (cross_conn > 0 && !mbhc->cfg->swap_gnd_mic)
+				cross_conn = 0;
 			if (cross_conn > 0) { /* cross-connection */
 				pt_gnd_mic_swap_cnt++;
 				if (pt_gnd_mic_swap_cnt < mbhc->swap_thr)
